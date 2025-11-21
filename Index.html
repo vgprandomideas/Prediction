@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Verslan LPS Derivatives Dashboard (Simple)</title>
+
+  <!-- Tailwind for styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .dashboard-card { background-color: #1f2937; border: 1px solid #374151; }
+    .glow-green { box-shadow: 0 0 15px rgba(34, 197, 94, 0.5); }
+    .glow-red { box-shadow: 0 0 15px rgba(239, 68, 68, 0.5); }
+    .animate-pulse-slow { animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+  </style>
+</head>
+<body class="bg-gray-900 text-gray-100">
+  <!-- Message Box -->
+  <div id="messageBox"
+       class="hidden fixed top-0 left-0 w-full h-full bg-black/70 z-50 justify-center items-center">
+    <div class="bg-gray-800 p-6 rounded-xl shadow-2xl border-2 border-yellow-500 max-w-sm text-center">
+      <p id="messageBoxText" class="text-xl text-white font-semibold mb-4"></p>
+      <button id="messageBoxClose"
+              class="bg-yellow-500 text-gray-900 font-bold py-2 px-4 rounded-lg hover:bg-yellow-400 transition">
+        Acknowledge
+      </button>
+    </div>
+  </div>
+
+  <div class="min-h-screen p-4 sm:p-8">
+    <div class="max-w-7xl mx-auto">
+      <!-- Header -->
+      <header class="mb-10 flex justify-between items-center border-b border-indigo-500/50 pb-4">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-indigo-400">
+          Verslan <span class="text-gray-200">LPS Derivatives Dashboard</span>
+        </h1>
+        <p class="text-lg font-mono text-gray-500">BUBE Protocol (Simple Demo)</p>
+      </header>
+
+      <!-- Account summary -->
+      <div class="mb-8 p-6 rounded-xl shadow-2xl dashboard-card">
+        <h2 class="text-xl font-bold text-indigo-400 mb-4 flex items-center">
+          <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-700 mr-2 text-xs">≡</span>
+          Account Summary
+        </h2>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+          <div class="p-3 bg-gray-800/50 rounded-lg border border-gray-700">
+            <p class="text-sm text-gray-400">Total Account Value</p>
+            <p id="totalAccountValue" class="text-2xl font-bold text-indigo-300">$0.00</p>
+          </div>
+          <div class="p-3 bg-gray-800/50 rounded-lg border border-gray-700">
+            <p class="text-sm text-gray-400">Initial Margin Locked</p>
+            <p id="initialMarginUsed" class="text-2xl font-bold text-yellow-500">$0.00</p>
+          </div>
+          <div class="p-3 bg-gray-800/50 rounded-lg border border-gray-700">
+            <p class="text-sm text-gray-400">Liquid Funds</p>
+            <p id="liquidFunds" class="text-2xl font-bold text-green-500">$0.00</p>
+          </div>
+          <div id="marginStatusBox"
+               class="p-3 rounded-lg border font-bold flex items-center justify-center bg-green-600 border-green-400 text-gray-900">
+            <span id="marginStatusText">HEALTHY</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Left: Market & probability -->
+        <div class="lg:col-span-2 rounded-xl shadow-2xl p-6 dashboard-card">
+          <h2 class="text-2xl font-bold text-gray-200 mb-4 flex items-center">
+            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-700 mr-2 text-xs">↗</span>
+            Probability Index (P)
+          </h2>
+
+          <!-- Market select -->
+          <div class="mb-4">
+            <label for="marketSelect" class="block text-sm font-medium text-gray-400">
+              Underlying Prediction Market:
+            </label>
+            <select id="marketSelect"
+                    class="mt-1 block w-full pl-3 pr-10 py-3 text-lg rounded-lg bg-gray-800 text-gray-200 border border-gray-700">
+            </select>
+          </div>
+
+          <!-- Current probability -->
+          <div class="bg-indigo-900/40 p-5 rounded-xl mb-6 flex justify-between items-center border border-indigo-700">
+            <div>
+              <p class="text-sm font-medium text-indigo-400">
+                Current Probability Index (P<sub class="text-md">current</sub>)
+              </p>
+              <p id="currentPText" class="text-6xl font-extrabold text-indigo-300">0.00%</p>
+            </div>
+            <div class="text-right">
+              <p class="text-xs text-gray-500">Event:</p>
+              <p id="marketTicker" class="text-xl font-semibold text-gray-200"></p>
+              <p id="marketName" class="text-sm text-gray-400"></p>
+            </div>
+          </div>
+
+          <!-- Simple history -->
+          <div class="bg-gray-800 rounded-lg p-4 h-64 overflow-y-auto">
+            <p class="text-sm font-medium text-gray-400 mb-2">
+              Recent Probability (%) ticks (latest at bottom)
+            </p>
+            <pre id="probHistory" class="text-xs text-gray-300 whitespace-pre-wrap"></pre>
+          </div>
+        </div>
+
+        <!-- Right: Trade panel -->
+        <div class="lg:col-span-1 rounded-xl shadow-2xl p-6 dashboard-card">
+          <h2 class="text-2xl font-bold text-gray-200 mb-6 flex items-center">
+            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-700 mr-2 text-xs">$</span>
+            LPS Trade Terminal
+          </h2>
+
+          <!-- Trade entry section -->
+          <div id="tradeEntrySection" class="space-y-6">
+            <!-- Side -->
+            <div>
+              <label class="block text-sm font-medium text-gray-400 mb-2">Trade Side</label>
+              <div class="flex space-x-4">
+                <button id="sideLongBtn"
+                        class="flex-1 py-3 px-4 rounded-lg font-semibold bg-green-600 text-white hover:bg-green-700 glow-green">
+                  LONG (YES)
+                </button>
+                <button id="sideShortBtn"
+                        class="flex-1 py-3 px-4 rounded-lg font-semibold bg-gray-700 text-gray-300 hover:bg-gray-600">
+                  SHORT (NO)
+                </button>
+              </div>
+            </div>
+
+            <!-- Notional -->
+            <div>
+              <label for="notionalInput" class="block text-sm font-medium text-gray-400">
+                Notional Value (N)
+              </label>
+              <input id="notionalInput" type="number" min="100" value="100000"
+                     class="mt-1 block w-full border border-gray-700 rounded-lg p-3 bg-gray-800 text-gray-200" />
+              <p class="text-xs text-gray-500 mt-1">
+                P&L = N × ΔP
+              </p>
+            </div>
+
+            <!-- Margin % -->
+            <div>
+              <label for="marginInput" class="block text-sm font-medium text-gray-400">
+                Initial Margin Percentage (IM%)
+              </label>
+              <div class="relative mt-1">
+                <input id="marginInput" type="number" min="5" max="100" value="10"
+                       class="block w-full border border-gray-700 rounded-lg p-3 pr-10 bg-gray-800 text-gray-200" />
+                <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-500 font-semibold">%</span>
+              </div>
+              <p id="leverageText" class="text-xs text-gray-500 mt-1"></p>
+            </div>
+
+            <!-- Required IM -->
+            <div class="bg-indigo-800/40 p-4 rounded-lg flex justify-between border border-indigo-700">
+              <span class="text-md font-medium text-indigo-300">Required IM (Collateral):</span>
+              <span id="requiredIM" class="text-xl font-bold text-indigo-200">$0.00</span>
+            </div>
+
+            <!-- Execute -->
+            <button id="executeBtn"
+                    class="w-full py-4 text-xl font-bold rounded-lg bg-green-600 text-white hover:bg-green-700">
+              EXECUTE LONG LPS
+            </button>
+          </div>
+
+          <!-- Position section -->
+          <div id="positionSection" class="space-y-6 hidden">
+            <div id="positionHeader"
+                 class="p-4 rounded-xl text-white shadow-lg bg-green-700">
+              <p class="text-sm font-medium" id="positionSideText"></p>
+              <p id="positionTicker" class="text-3xl font-extrabold"></p>
+              <p class="text-sm">
+                Entry P: <span id="positionEntryP"></span> |
+                Notional: <span id="positionNotional"></span>
+              </p>
+            </div>
+
+            <div class="border border-gray-700 rounded-xl p-4 bg-gray-800">
+              <div class="flex justify-between items-center mb-2">
+                <span class="text-md font-semibold text-gray-400">Probability Difference (ΔP)</span>
+                <span id="deltaPText" class="text-4xl font-extrabold text-gray-500">0.0000 pts</span>
+              </div>
+
+              <div class="flex justify-between items-center border-t border-gray-700 pt-2 mt-4">
+                <span class="text-md font-semibold text-gray-400">Mark-to-Market P&L</span>
+                <span id="pnlText" class="text-2xl font-extrabold text-gray-500">$0.00</span>
+              </div>
+
+              <div class="space-y-2 text-sm text-gray-400 mt-4">
+                <div class="flex justify-between">
+                  <span>Initial Margin (IM) Locked:</span>
+                  <span id="positionIM" class="font-semibold text-yellow-500">$0.00</span>
+                </div>
+                <div class="flex justify-between">
+                  <span>Current Equity in Position (IM + P&L):</span>
+                  <span id="equityText" class="font-semibold text-indigo-300">$0.00</span>
+                </div>
+                <div class="flex justify-between border-t border-gray-700 mt-2 pt-2">
+                  <span>Liquidation Threshold (10% IM):</span>
+                  <span id="liqThresholdText" class="font-semibold text-red-500">$0.00</span>
+                </div>
+                <div class="flex justify-between">
+                  <span>Loss until Liquidation:</span>
+                  <span id="lossToLiqText" class="font-semibold text-red-400">$0.00</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="marginWarning" class="hidden bg-yellow-900/40 text-yellow-300 p-3 rounded-lg border border-yellow-500">
+              Margin Call! Equity is nearing the Liquidation Threshold.
+            </div>
+
+            <div id="liquidationWarning" class="hidden bg-red-900/40 text-red-300 p-3 rounded-lg border border-red-500 animate-pulse-slow">
+              LIQUIDATED! Position closed automatically.
+            </div>
+
+            <button id="closePositionBtn"
+                    class="w-full py-4 text-xl font-bold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">
+              Close Position (Settle P&L)
+            </button>
+          </div>
+
+          <div class="mt-8 pt-4 border-t border-gray-700">
+            <p class="text-xs text-gray-600">
+              *Simple demo: IM buffer is 10% of Initial Margin. Liquidation when Equity drops below this level.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Plain JS logic -->
+  <script>
+    // Constants
+    const STARTING_FUNDS = 500000;
+    const MINIMUM_IM_REMAINING_PCT = 0.10;
+    const MARGIN_CALL_TRIGGER_PCT = 0.20;
+
+    const MARKETS = [
+      { ticker: 'BTC-100K', name: 'Bitcoin > $100k (Dec 31, 2026)', initialP: 0.6250 },
+      { ticker: 'TRUMP-ELEC', name: 'Trump Wins US Presidential Election 2028', initialP: 0.4800 },
+      { ticker: 'FED-HIKE-NOV', name: 'Fed Hikes Rate in November Meeting', initialP: 0.7500 }
+    ];
+
+    // State
+    let accountFunds = STARTING_FUNDS;
+    let initialMarginUsed = 0;
+    let isMarginCall = false;
+    let isLiquidation = false;
+
+    let selectedMarket = MARKETS[0];
+    let side = 'LONG';
+    let notional = 100000;
+    let marginPct = 10;
+    let currentP = selectedMarket.initialP;
+    let probHistory = [currentP];
+
+    let position = null; // {entryP, notional, side, isLong, initialMargin}
+
+    // Helpers
+    function formatCurrency(v) {
+      return '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function formatPercent(v) {
+      return (v * 100).toFixed(2) + '%';
+    }
+    function formatProbDiff(v) {
+      const sign = v >= 0 ? '+' : '';
+      return sign + (v * 100).toFixed(4);
+    }
+
+    function simulatePriceMovement(p) {
+      const maxStep = 0.005;
+      const direction = Math.random() < 0.5 ? 1 : -1;
+      const change = Math.random() * maxStep * direction;
+      let newP = p + change;
+      if (newP > 0.99) newP = 0.99;
+      if (newP < 0.01) newP = 0.01;
+      return parseFloat(newP.toFixed(4));
+    }
+
+    function showMessage(msg) {
+      document.getElementById('messageBoxText').innerText = msg;
+      const box = document.getElementById('messageBox');
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+    }
+    function hideMessage() {
+      const box = document.getElementById('messageBox');
+      box.classList.add('hidden');
+      box.classList.remove('flex');
+    }
+
+    // Rendering
+    function renderAccountSummary(pnl) {
+      const currentEquityInPosition = initialMarginUsed + (pnl || 0);
+      const totalAccountValue = accountFunds + currentEquityInPosition;
+
+      document.getElementById('totalAccountValue').innerText = formatCurrency(totalAccountValue);
+      document.getElementById('initialMarginUsed').innerText = formatCurrency(initialMarginUsed);
+      document.getElementById('liquidFunds').innerText = formatCurrency(accountFunds);
+
+      const box = document.getElementById('marginStatusBox');
+      const text = document.getElementById('marginStatusText');
+      box.classList.remove('bg-green-600','bg-yellow-600','bg-red-700','border-green-400','border-yellow-400','border-red-500');
+      if (isLiquidation) {
+        box.classList.add('bg-red-700','border-red-500');
+        text.innerText = 'LIQUIDATED';
+      } else if (isMarginCall) {
+        box.classList.add('bg-yellow-600','border-yellow-400');
+        text.innerText = 'MARGIN CALL';
+      } else {
+        box.classList.add('bg-green-600','border-green-400');
+        text.innerText = 'HEALTHY';
+      }
+    }
+
+    function renderMarket() {
+      document.getElementById('currentPText').innerText = formatPercent(currentP);
+      document.getElementById('marketTicker').innerText = selectedMarket.ticker;
+      document.getElementById('marketName').innerText = selectedMarket.name;
+
+      const historyText = probHistory
+        .slice(-50)
+        .map((p, i) => `${String(probHistory.length - probHistory.slice(-50).length + i + 1).padStart(3,'0')}: ${(p*100).toFixed(2)}%`)
+        .join('\n');
+      document.getElementById('probHistory').innerText = historyText;
+    }
+
+    function renderTradeEntry() {
+      // side buttons
+      const longBtn = document.getElementById('sideLongBtn');
+      const shortBtn = document.getElementById('sideShortBtn');
+      if (side === 'LONG') {
+        longBtn.classList.add('bg-green-600','text-white','glow-green');
+        longBtn.classList.remove('bg-gray-700','text-gray-300');
+        shortBtn.classList.remove('bg-red-600','text-white','glow-red');
+        shortBtn.classList.add('bg-gray-700','text-gray-300');
+      } else {
+        shortBtn.classList.add('bg-red-600','text-white','glow-red');
+        shortBtn.classList.remove('bg-gray-700','text-gray-300');
+        longBtn.classList.remove('bg-green-600','text-white','glow-green');
+        longBtn.classList.add('bg-gray-700','text-gray-300');
+      }
+
+      const requiredIM = notional * (marginPct / 100);
+      document.getElementById('requiredIM').innerText = formatCurrency(requiredIM);
+      const leverage = 1 / (marginPct / 100);
+      document.getElementById('leverageText').innerText =
+        'Leverage: ' + leverage.toFixed(2) + 'x (' + marginPct + '% IM)';
+
+      const btn = document.getElementById('executeBtn');
+      btn.innerText = requiredIM > accountFunds ? 'Insufficient Funds' : `EXECUTE ${side} LPS`;
+      btn.disabled = requiredIM > accountFunds || position !== null;
+      if (btn.disabled) {
+        btn.classList.add('bg-gray-600','text-gray-400','cursor-not-allowed');
+        btn.classList.remove('bg-green-600','text-white');
+      } else {
+        btn.classList.remove('bg-gray-600','text-gray-400','cursor-not-allowed');
+        btn.classList.add('bg-green-600','text-white');
+      }
+    }
+
+    function renderPosition() {
+      const entrySection = document.getElementById('tradeEntrySection');
+      const posSection = document.getElementById('positionSection');
+      const marginWarning = document.getElementById('marginWarning');
+      const liqWarning = document.getElementById('liquidationWarning');
+
+      if (!position) {
+        entrySection.classList.remove('hidden');
+        posSection.classList.add('hidden');
+        marginWarning.classList.add('hidden');
+        liqWarning.classList.add('hidden');
+        renderTradeEntry();
+        return;
+      }
+
+      entrySection.classList.add('hidden');
+      posSection.classList.remove('hidden');
+
+      // P&L
+      const deltaP = currentP - position.entryP;
+      const pnl = position.isLong ? position.notional * deltaP : position.notional * (-deltaP);
+      const currentEquity = initialMarginUsed + pnl;
+      const liquidationThreshold = position.initialMargin * MINIMUM_IM_REMAINING_PCT;
+      const marginCallThreshold = position.initialMargin * MARGIN_CALL_TRIGGER_PCT;
+
+      // Header
+      document.getElementById('positionSideText').innerText =
+        'POSITION OPEN: ' + position.side;
+      document.getElementById('positionTicker').innerText = selectedMarket.ticker;
+      document.getElementById('positionEntryP').innerText = formatPercent(position.entryP);
+      document.getElementById('positionNotional').innerText = formatCurrency(position.notional);
+
+      const header = document.getElementById('positionHeader');
+      header.classList.remove('bg-green-700','bg-red-700');
+      header.classList.add(position.isLong ? 'bg-green-700' : 'bg-red-700');
+
+      // Numbers
+      const deltaText = formatProbDiff(deltaP);
+      document.getElementById('deltaPText').innerText = deltaText + ' pts';
+      const pnlSpan = document.getElementById('pnlText');
+      pnlSpan.innerText = formatCurrency(pnl);
+      pnlSpan.classList.remove('text-green-500','text-red-500','text-gray-500');
+      pnlSpan.classList.add(pnl > 0 ? 'text-green-500' : pnl < 0 ? 'text-red-500' : 'text-gray-500');
+
+      document.getElementById('positionIM').innerText = formatCurrency(position.initialMargin);
+      const equitySpan = document.getElementById('equityText');
+      equitySpan.innerText = formatCurrency(currentEquity);
+      equitySpan.classList.remove('text-indigo-300','text-red-500');
+      equitySpan.classList.add(currentEquity < liquidationThreshold ? 'text-red-500' : 'text-indigo-300');
+
+      document.getElementById('liqThresholdText').innerText = formatCurrency(liquidationThreshold);
+      document.getElementById('lossToLiqText').innerText =
+        formatCurrency(currentEquity - liquidationThreshold);
+
+      // Margin status
+      isMarginCall = currentEquity <= marginCallThreshold && currentEquity > liquidationThreshold;
+      marginWarning.classList.toggle('hidden', !isMarginCall);
+      liqWarning.classList.toggle('hidden', !isLiquidation);
+
+      renderAccountSummary(pnl);
+    }
+
+    function renderAll() {
+      renderMarket();
+      if (position) {
+        renderPosition();
+      } else {
+        renderAccountSummary(0);
+        renderTradeEntry();
+        renderPosition();
+      }
+    }
+
+    // Actions
+    function handleExecuteTrade() {
+      const requiredIM = notional * (marginPct / 100);
+      if (requiredIM > accountFunds) {
+        showMessage('Insufficient available funds to allocate Initial Margin for this position.');
+        return;
+      }
+      accountFunds -= requiredIM;
+      initialMarginUsed = requiredIM;
+      position = {
+        entryP: currentP,
+        notional: notional,
+        side: side,
+        isLong: side === 'LONG',
+        initialMargin: requiredIM
+      };
+      isLiquidation = false;
+      isMarginCall = false;
+      renderAll();
+    }
+
+    function handleClosePosition() {
+      if (!position) return;
+      const deltaP = currentP - position.entryP;
+      const pnl = position.isLong ? position.notional * deltaP : position.notional * (-deltaP);
+      const currentEquity = initialMarginUsed + pnl;
+      accountFunds += currentEquity;
+      initialMarginUsed = 0;
+      position = null;
+      isMarginCall = false;
+      isLiquidation = false;
+      renderAll();
+    }
+
+    function handleLiquidation(finalEquity) {
+      const lossApplied = position.initialMargin - finalEquity;
+      accountFunds += finalEquity;
+      initialMarginUsed = 0;
+      position = null;
+      isMarginCall = false;
+      isLiquidation = true;
+      showMessage(
+        'Position liquidated! Loss applied to funds: ' +
+        formatCurrency(lossApplied) +
+        '. Remaining collateral returned: ' +
+        formatCurrency(finalEquity) + '.'
+      );
+      renderAll();
+    }
+
+    // Price tick loop
+    setInterval(function () {
+      currentP = simulatePriceMovement(currentP);
+      probHistory.push(currentP);
+
+      if (position) {
+        const deltaP = currentP - position.entryP;
+        const pnl = position.isLong ? position.notional * deltaP : position.notional * (-deltaP);
+        const currentEquity = initialMarginUsed + pnl;
+        const liquidationThreshold = position.initialMargin * MINIMUM_IM_REMAINING_PCT;
+        const marginCallThreshold = position.initialMargin * MARGIN_CALL_TRIGGER_PCT;
+
+        if (!isLiquidation && currentEquity <= liquidationThreshold) {
+          handleLiquidation(currentEquity);
+          return;
+        } else {
+          isMarginCall = currentEquity <= marginCallThreshold && currentEquity > liquidationThreshold;
+        }
+      }
+
+      renderAll();
+    }, 1500);
+
+    // Event listeners
+    document.getElementById('messageBoxClose').addEventListener('click', hideMessage);
+
+    document.getElementById('sideLongBtn').addEventListener('click', function () {
+      side = 'LONG';
+      renderTradeEntry();
+    });
+    document.getElementById('sideShortBtn').addEventListener('click', function () {
+      side = 'SHORT';
+      renderTradeEntry();
+    });
+
+    document.getElementById('notionalInput').addEventListener('input', function (e) {
+      const v = parseInt(e.target.value) || 0;
+      notional = Math.max(100, v);
+      e.target.value = notional;
+      renderTradeEntry();
+    });
+
+    document.getElementById('marginInput').addEventListener('input', function (e) {
+      const v = parseInt(e.target.value) || 0;
+      marginPct = Math.max(5, Math.min(100, v));
+      e.target.value = marginPct;
+      renderTradeEntry();
+    });
+
+    document.getElementById('executeBtn').addEventListener('click', handleExecuteTrade);
+    document.getElementById('closePositionBtn').addEventListener('click', handleClosePosition);
+
+    document.getElementById('marketSelect').addEventListener('change', function (e) {
+      const ticker = e.target.value;
+      selectedMarket = MARKETS.find(m => m.ticker === ticker) || MARKETS[0];
+      currentP = selectedMarket.initialP;
+      probHistory = [currentP];
+      renderAll();
+    });
+
+    // Init select options
+    (function init() {
+      const select = document.getElementById('marketSelect');
+      MARKETS.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.ticker;
+        opt.textContent = m.ticker + ': ' + m.name;
+        select.appendChild(opt);
+      });
+      select.value = selectedMarket.ticker;
+
+      accountFunds = STARTING_FUNDS;
+      initialMarginUsed = 0;
+      probHistory = [currentP];
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
